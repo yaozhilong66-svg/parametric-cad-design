@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Liberté 花瓶 · 代理预览</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #2a2f3a;
+    --text: #e6e8ee; --muted: #8b93a3; --accent: #5b8def; --accent-b: #e0895b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 16px; }
+  header p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  .wrap { display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 16px; }
+  @media (max-width: 760px) { .wrap { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .panel h2 { margin: 0 0 12px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .ctrl { margin-bottom: 14px; }
+  .ctrl label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+  .ctrl label b { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  input[type=number] { width: 74px; background: #0b0d12; color: var(--text);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font-size: 13px; }
+  .derived { font-size: 12px; color: var(--muted); line-height: 1.8; }
+  .derived b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .btn { display: inline-block; margin: 4px 6px 0 0; padding: 7px 12px; font-size: 13px;
+    border: 1px solid var(--line); border-radius: 8px; background: #1b1f27; color: var(--text); cursor: pointer; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  svg { width: 100%; height: auto; display: block; background: #0b0d12; border-radius: 8px; }
+  .hint { margin-top: 8px; font-size: 11px; color: var(--muted); }
+  .badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: #2a2f3a; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Liberté 花瓶 · 代理预览 <span class="badge">代理几何 · 非真实 CAD</span></h1>
+  <p>仅示意外形与壁厚，不证明真实壁厚、曲面质量或干涉。调节不等于确认。</p>
+</header>
+
+<div class="wrap">
+  <aside class="panel">
+    <h2>参数（探索范围）</h2>
+    <div id="controls"></div>
+    <h2>派生值（只读）</h2>
+    <div class="derived" id="derived"></div>
+    <h2>操作</h2>
+    <button class="btn" id="snapA">快照 A</button>
+    <button class="btn" id="snapB">快照 B</button>
+    <button class="btn" id="clearAb">清除对比</button>
+    <button class="btn primary" id="export">导出状态 JSON</button>
+    <p class="hint">A/B 叠加：A 为橙色虚线，B 为蓝色实线。当前编辑值即为 B。</p>
+  </aside>
+
+  <section class="panel">
+    <h2>正视 / 剖面</h2>
+    <svg id="view" viewBox="0 0 480 560" preserveAspectRatio="xMidYMid meet"></svg>
+  </section>
+</div>
+
+<script>
+(function () {
+  var params = {
+    body_height:    { value: 180, min: 120, max: 260, unit: 'mm', decision: 'hard' },
+    mouth_radius:   { value: 45,  min: 20,  max: 80,  unit: 'mm', decision: 'hard' },
+    base_radius:    { value: 50,  min: 30,  max: 90,  unit: 'mm', decision: 'hard' },
+    wall_thickness: { value: 2.5, min: 2.0, max: 6.0, unit: 'mm', decision: 'hard' }
+  };
+  var snapA = null, snapB = null;
+
+  function derived() {
+    return {
+      neck_radius:        params.mouth_radius.value - 5,
+      belly_radius:       params.base_radius.value + 15,
+      inner_belly_radius: params.base_radius.value + 15 - params.wall_thickness.value
+    };
+  }
+
+  function buildControls() {
+    var el = document.getElementById('controls');
+    el.innerHTML = '';
+    Object.keys(params).forEach(function (key) {
+      var p = params[key];
+      var div = document.createElement('div');
+      div.className = 'ctrl';
+      var label = document.createElement('label');
+      label.innerHTML = '<span>' + key + ' (' + p.unit + ')</span><b>' + p.value.toFixed(1) + '</b>';
+      var row = document.createElement('div');
+      row.className = 'row';
+      var range = document.createElement('input');
+      range.type = 'range'; range.min = p.min; range.max = p.max; range.step = 0.5; range.value = p.value;
+      var num = document.createElement('input');
+      num.type = 'number'; num.min = p.min; num.max = p.max; num.step = 0.5; num.value = p.value;
+      function update(v) {
+        p.value = parseFloat(v);
+        label.querySelector('b').textContent = p.value.toFixed(1);
+        range.value = p.value; num.value = p.value;
+        render();
+      }
+      range.addEventListener('input', function () { update(range.value); });
+      num.addEventListener('input', function () { update(num.value); });
+      row.appendChild(range); row.appendChild(num);
+      div.appendChild(label); div.appendChild(row);
+      el.appendChild(div);
+    });
+  }
+
+  function renderDerived() {
+    var d = derived();
+    document.getElementById('derived').innerHTML =
+      '<div>neck_radius = <b>' + d.neck_radius.toFixed(1) + '</b> mm</div>' +
+      '<div>belly_radius = <b>' + d.belly_radius.toFixed(1) + '</b> mm</div>' +
+      '<div>inner_belly_radius = <b>' + d.inner_belly_radius.toFixed(1) + '</b> mm</div>';
+  }
+
+  function profile(d, wall) {
+    // 返回右半轮廓点（x=半径, y=高度），wall=true 时为内腔面（减去壁厚）
+    var h = d.body_height, pts = [];
+    var bellyY = 0.35 * h, neckY = 0.85 * h;
+    var rBase = d.base_radius, rBelly = d.belly_radius, rNeck = d.neck_radius, rMouth = d.mouth_radius;
+    if (wall) { rBase -= wall; rBelly -= wall; rNeck -= wall; rMouth -= wall; }
+    var steps = 40;
+    for (var i = 0; i <= steps; i++) {
+      var t = i / steps, y = t * h, r;
+      if (y <= bellyY) { var u = y / bellyY; var e = (1 - Math.cos(Math.PI * u)) / 2; r = rBase + (rBelly - rBase) * e; }
+      else if (y <= neckY) { var v = (y - bellyY) / (neckY - bellyY); r = rBelly + (rNeck - rBelly) * v; }
+      else { var w = (y - neckY) / (h - neckY); var e2 = (1 - Math.cos(Math.PI * w)) / 2; r = rNeck + (rMouth - rNeck) * e2; }
+      pts.push([r, y]);
+    }
+    return pts;
+  }
+
+  function pathFrom(pts, cx, scale, baseY) {
+    // 生成闭合路径：右半从上到下 -> 底部 -> 左半从下到上
+    var d = '';
+    for (var i = pts.length - 1; i >= 0; i--) {
+      var x = cx + pts[i][0] * scale, y = baseY - pts[i][1] * scale;
+      d += (i === pts.length - 1 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+    }
+    d += 'L' + (cx - pts[0][0] * scale).toFixed(1) + ' ' + (baseY - pts[0][1] * scale).toFixed(1) + ' ';
+    for (var j = 1; j < pts.length; j++) {
+      var x2 = cx - pts[j][0] * scale, y2 = baseY - pts[j][1] * scale;
+      d += 'L' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ' ';
+    }
+    return d + 'Z';
+  }
+
+  function render() {
+    renderDerived();
+    var d = derived();
+    var svg = document.getElementById('view');
+    var cx = 240, scale = 2.6, baseY = 500;
+    var wall = params.wall_thickness.value;
+
+    var outer = profile(d, 0);
+    var inner = profile(d, wall);
+    // 内腔只画到约 90% 高度（底部留实心）
+    inner = inner.slice(0, Math.floor(inner.length * 0.9));
+
+    var out = '';
+    // A 快照（橙色虚线）
+    if (snapA) {
+      var da = snapA;
+      out += '<path d="' + pathFrom(profile(da, 0), cx, scale, baseY) + '" fill="none" stroke="var(--accent-b)" stroke-width="1.5" stroke-dasharray="5 4" />';
+    }
+    // B（当前）外轮廓
+    out += '<path d="' + pathFrom(outer, cx, scale, baseY) + '" fill="rgba(91,141,239,0.18)" stroke="var(--accent)" stroke-width="2" />';
+    // 内腔（壁厚剖面）
+    out += '<path d="' + pathFrom(inner, cx, scale, baseY) + '" fill="rgba(11,13,18,0.9)" stroke="#5b8def55" stroke-width="1" />';
+    // 中心轴
+    out += '<line x1="' + cx + '" y1="' + baseY + '" x2="' + cx + '" y2="' + (baseY - d.body_height * scale) + '" stroke="#2a2f3a" stroke-width="1" />';
+    svg.innerHTML = out;
+  }
+
+  document.getElementById('snapA').addEventListener('click', function () {
+    snapA = { body_height: params.body_height.value, mouth_radius: params.mouth_radius.value,
+              base_radius: params.base_radius.value, belly_radius: derived().belly_radius,
+              neck_radius: derived().neck_radius, wall_thickness: params.wall_thickness.value };
+    render();
+  });
+  document.getElementById('snapB').addEventListener('click', function () {
+    snapB = { body_height: params.body_height.value, mouth_radius: params.mouth_radius.value,
+              base_radius: params.base_radius.value, belly_radius: derived().belly_radius,
+              neck_radius: derived().neck_radius, wall_thickness: params.wall_thickness.value };
+    render();
+  });
+  document.getElementById('clearAb').addEventListener('click', function () {
+    snapA = snapB = null; render();
+  });
+  document.getElementById('export').addEventListener('click', function () {
+    var d = derived();
+    var state = {
+      schema_version: '1.0', case_id: 'liberte-000', revision: 'r1', status: 'candidate', units: 'mm',
+      parameters: {
+        body_height:    { value: params.body_height.value, unit: 'mm', kind: 'user', decision: 'hard', min: 120, max: 260, expression: null, locked: false },
+        mouth_radius:   { value: params.mouth_radius.value, unit: 'mm', kind: 'user', decision: 'hard', min: 20, max: 80, expression: null, locked: false },
+        base_radius:    { value: params.base_radius.value, unit: 'mm', kind: 'user', decision: 'hard', min: 30, max: 90, expression: null, locked: false },
+        wall_thickness: { value: params.wall_thickness.value, unit: 'mm', kind: 'user', decision: 'hard', min: 2.0, max: 6.0, expression: null, locked: false },
+        neck_radius:    { value: d.neck_radius, unit: 'mm', kind: 'derived', decision: 'delegated', expression: 'mouth_radius - 5', locked: false },
+        belly_radius:   { value: d.belly_radius, unit: 'mm', kind: 'derived', decision: 'delegated', expression: 'base_radius + 15', locked: false },
+        inner_belly_radius: { value: d.inner_belly_radius, unit: 'mm', kind: 'derived', decision: 'delegated', expression: 'belly_radius - wall_thickness', locked: false }
+      },
+      constraints: [
+        { id: 'wall_min', kind: 'hard', expression: 'wall_thickness >= 2.0' },
+        { id: 'neck_narrower', kind: 'hard', expression: 'neck_radius < belly_radius' },
+        { id: 'base_stable', kind: 'soft', expression: 'base_radius >= 0.8 * mouth_radius' }
+      ],
+      dependencies: [
+        { derived: 'neck_radius', sources: ['mouth_radius'] },
+        { derived: 'belly_radius', sources: ['base_radius'] },
+        { derived: 'inner_belly_radius', sources: ['belly_radius', 'wall_thickness'] }
+      ]
+    };
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'liberte-candidate.json'; a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  buildControls();
+  render();
+})();
+</script>
+</body>
+</html>

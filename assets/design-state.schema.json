@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/parametric-cad-design/design-state.schema.json",
+  "title": "Parametric CAD Design State",
+  "description": "机器可读的参数化 CAD 设计状态。参数以稳定 ID 为主键，区分硬约束/软目标/委托决策，记录依赖式与验证计划。",
+  "type": "object",
+  "required": ["schema_version", "case_id", "revision", "parameters"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0",
+      "description": "状态结构版本。"
+    },
+    "case_id": {
+      "type": "string",
+      "description": "案例标识，例如 liberte-000。"
+    },
+    "revision": {
+      "type": "string",
+      "description": "候选修订号，例如 r1。"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["candidate", "locked"],
+      "default": "candidate",
+      "description": "候选或已锁定基线。未确认不得置为 locked。"
+    },
+    "units": {
+      "type": "string",
+      "default": "mm",
+      "description": "全局默认单位。"
+    },
+    "intent": {
+      "type": "object",
+      "properties": {
+        "goal": { "type": "string" },
+        "non_goals": { "type": "array", "items": { "type": "string" } },
+        "boundaries": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["value", "kind", "decision"],
+        "properties": {
+          "value": { "type": "number" },
+          "unit": { "type": "string" },
+          "kind": { "type": "string", "enum": ["user", "derived"] },
+          "decision": { "type": "string", "enum": ["hard", "soft", "delegated", "unknown"] },
+          "min": { "type": ["number", "null"] },
+          "max": { "type": ["number", "null"] },
+          "expression": { "type": ["string", "null"] },
+          "locked": { "type": "boolean", "default": false },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "expression"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string", "enum": ["hard", "soft"] },
+          "expression": { "type": "string" },
+          "status": { "type": "string", "enum": ["ok", "violated", "unknown"] },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["derived", "sources"],
+        "properties": {
+          "derived": { "type": "string" },
+          "sources": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

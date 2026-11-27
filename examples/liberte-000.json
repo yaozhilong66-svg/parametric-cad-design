@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "case_id": "liberte-000",
+  "revision": "r1",
+  "status": "locked",
+  "units": "mm",
+  "intent": {
+    "goal": "一个窄口、鼓腹、收底的花瓶，用于桌面陈设与单枝插花。",
+    "non_goals": ["不要求批量注塑", "不要求壁厚低于 2 mm 的薄壁工艺"],
+    "boundaries": ["仅改动外形与壁厚", "不改动材质与表面处理"]
+  },
+  "parameters": {
+    "body_height": {
+      "value": 180.0,
+      "unit": "mm",
+      "kind": "user",
+      "decision": "hard",
+      "min": 120.0,
+      "max": 260.0,
+      "expression": null,
+      "locked": true,
+      "note": "用户指定主体高度"
+    },
+    "mouth_radius": {
+      "value": 45.0,
+      "unit": "mm",
+      "kind": "user",
+      "decision": "hard",
+      "min": 20.0,
+      "max": 80.0,
+      "expression": null,
+      "locked": true,
+      "note": "口径，窄口特征"
+    },
+    "base_radius": {
+      "value": 50.0,
+      "unit": "mm",
+      "kind": "user",
+      "decision": "hard",
+      "min": 30.0,
+      "max": 90.0,
+      "expression": null,
+      "locked": true,
+      "note": "底径，保证站立稳定"
+    },
+    "wall_thickness": {
+      "value": 2.5,
+      "unit": "mm",
+      "kind": "user",
+      "decision": "hard",
+      "min": 2.0,
+      "max": 6.0,
+      "expression": null,
+      "locked": true,
+      "note": "名义壁厚下限，FDM 可打印"
+    },
+    "neck_radius": {
+      "value": 40.0,
+      "unit": "mm",
+      "kind": "derived",
+      "decision": "delegated",
+      "min": null,
+      "max": null,
+      "expression": "mouth_radius - 5",
+      "locked": false,
+      "note": "颈半径略小于口径"
+    },
+    "belly_radius": {
+      "value": 65.0,
+      "unit": "mm",
+      "kind": "derived",
+      "decision": "delegated",
+      "min": null,
+      "max": null,
+      "expression": "base_radius + 15",
+      "locked": false,
+      "note": "鼓腹最大半径"
+    },
+    "inner_belly_radius": {
+      "value": 62.5,
+      "unit": "mm",
+      "kind": "derived",
+      "decision": "delegated",
+      "min": null,
+      "max": null,
+      "expression": "belly_radius - wall_thickness",
+      "locked": false,
+      "note": "内腔半径，用于壁厚剖面"
+    }
+  },
+  "constraints": [
+    {
+      "id": "wall_min",
+      "kind": "hard",
+      "expression": "wall_thickness >= 2.0",
+      "status": "ok",
+      "message": "最小壁厚满足"
+    },
+    {
+      "id": "neck_narrower",
+      "kind": "hard",
+      "expression": "neck_radius < belly_radius",
+      "status": "ok",
+      "message": "颈窄于鼓腹"
+    },
+    {
+      "id": "base_stable",
+      "kind": "soft",
+      "expression": "base_radius >= 0.8 * mouth_radius",
+      "status": "ok",
+      "message": "底径足够保证站立稳定"
+    }
+  ],
+  "dependencies": [
+    { "derived": "neck_radius", "sources": ["mouth_radius"] },
+    { "derived": "belly_radius", "sources": ["base_radius"] },
+    { "derived": "inner_belly_radius", "sources": ["belly_radius", "wall_thickness"] }
+  ]
+}
